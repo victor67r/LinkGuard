@@ -43,16 +43,76 @@ public class UnicodeAnalysisService {
             );
         }
 
-        String host = uri.getHost();
+        // Comprobar el protocolo.
+        String scheme = uri.getScheme();
 
-        if (host == null || host.isBlank()) {
+        if (scheme == null
+                || (!scheme.equalsIgnoreCase("http")
+                && !scheme.equalsIgnoreCase("https"))) {
+            throw new IllegalArgumentException(
+                    "Solo se permiten URLs HTTP y HTTPS"
+            );
+        }
+
+        // Obtener la autoridad sin depender de URI.getHost().
+        String authority = uri.getRawAuthority();
+
+        if (authority == null || authority.isBlank()) {
             throw new IllegalArgumentException(
                     "No se ha podido identificar el dominio"
             );
         }
 
-        String unicodeDomain = IDN.toUnicode(host);
-        String asciiDomain = IDN.toASCII(host);
+        // No permitimos credenciales dentro de la autoridad.
+        if (authority.contains("@")) {
+            throw new IllegalArgumentException(
+                    "La URL no puede contener credenciales"
+            );
+        }
+
+        String host = authority;
+
+        // Eliminar el puerto si existe.
+        int portIndex = host.lastIndexOf(':');
+
+        if (portIndex > -1) {
+            String possiblePort = host.substring(portIndex + 1);
+
+            if (possiblePort.matches("\\d+")) {
+                host = host.substring(0, portIndex);
+            }
+        }
+
+        if (host.isBlank() || host.startsWith("[")
+                || host.contains(":")) {
+            throw new IllegalArgumentException(
+                    "El dominio proporcionado no es válido"
+            );
+        }
+
+        String asciiDomain;
+        String unicodeDomain;
+
+        try {
+            asciiDomain = IDN.toASCII(
+                    host,
+                    IDN.USE_STD3_ASCII_RULES
+            ).toLowerCase(Locale.ROOT);
+
+            unicodeDomain = IDN.toUnicode(asciiDomain)
+                    .toLowerCase(Locale.ROOT);
+
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "El dominio contiene caracteres no válidos"
+            );
+        }
+
+        if (asciiDomain.isBlank()) {
+            throw new IllegalArgumentException(
+                    "No se ha podido identificar el dominio"
+            );
+        }
 
         Set<String> scripts = new HashSet<>();
 
@@ -88,10 +148,13 @@ public class UnicodeAnalysisService {
                 new SpoofChecker.CheckResult();
 
         boolean hasConfusableCharacters =
-                spoofChecker.failsChecks(unicodeDomain, checkResult);
+                spoofChecker.failsChecks(
+                        unicodeDomain,
+                        checkResult
+                );
 
         boolean usesPunycode =
-                asciiDomain.toLowerCase(Locale.ROOT).contains("xn--");
+                asciiDomain.contains("xn--");
 
         return new UnicodeAnalysisResult(
                 unicodeDomain,
