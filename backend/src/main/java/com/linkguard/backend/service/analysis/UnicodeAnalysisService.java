@@ -17,11 +17,7 @@ public class UnicodeAnalysisService {
 
     public UnicodeAnalysisService() {
         this.spoofChecker = new SpoofChecker.Builder()
-                .setChecks(
-                        SpoofChecker.SINGLE_SCRIPT_CONFUSABLE
-                                | SpoofChecker.MIXED_SCRIPT_CONFUSABLE
-                                | SpoofChecker.WHOLE_SCRIPT_CONFUSABLE
-                )
+                .setChecks(SpoofChecker.CONFUSABLE)
                 .build();
     }
 
@@ -43,7 +39,6 @@ public class UnicodeAnalysisService {
             );
         }
 
-        // Comprobar el protocolo.
         String scheme = uri.getScheme();
 
         if (scheme == null
@@ -54,7 +49,6 @@ public class UnicodeAnalysisService {
             );
         }
 
-        // Obtener la autoridad sin depender de URI.getHost().
         String authority = uri.getRawAuthority();
 
         if (authority == null || authority.isBlank()) {
@@ -63,7 +57,6 @@ public class UnicodeAnalysisService {
             );
         }
 
-        // No permitimos credenciales dentro de la autoridad.
         if (authority.contains("@")) {
             throw new IllegalArgumentException(
                     "La URL no puede contener credenciales"
@@ -72,7 +65,6 @@ public class UnicodeAnalysisService {
 
         String host = authority;
 
-        // Eliminar el puerto si existe.
         int portIndex = host.lastIndexOf(':');
 
         if (portIndex > -1) {
@@ -144,14 +136,8 @@ public class UnicodeAnalysisService {
 
         boolean mixedScripts = scripts.size() > 1;
 
-        SpoofChecker.CheckResult checkResult =
-                new SpoofChecker.CheckResult();
-
         boolean hasConfusableCharacters =
-                spoofChecker.failsChecks(
-                        unicodeDomain,
-                        checkResult
-                );
+                containsConfusableCharacters(unicodeDomain);
 
         boolean usesPunycode =
                 asciiDomain.contains("xn--");
@@ -167,6 +153,31 @@ public class UnicodeAnalysisService {
                 usesPunycode,
                 scripts
         );
+    }
+
+    private boolean containsConfusableCharacters(String domain) {
+
+        for (int i = 0; i < domain.length();) {
+
+            int codePoint = domain.codePointAt(i);
+            i += Character.charCount(codePoint);
+
+            // Solo examinamos caracteres no ASCII.
+            if (codePoint > 127) {
+
+                String character =
+                        new String(Character.toChars(codePoint));
+
+                String skeleton =
+                        spoofChecker.getSkeleton(character);
+
+                if (!skeleton.equals(character)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     public record UnicodeAnalysisResult(

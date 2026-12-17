@@ -2,6 +2,7 @@
 package com.linkguard.backend.service.analysis;
 
 import com.google.common.net.InternetDomainName;
+import com.ibm.icu.text.SpoofChecker;
 import org.springframework.stereotype.Service;
 
 import java.net.IDN;
@@ -25,6 +26,14 @@ public class DomainAnalysisService {
             "facebook", "instagram", "netflix", "santander",
             "bbva", "caixabank", "openbank"
     );
+
+    private final SpoofChecker spoofChecker;
+
+    public DomainAnalysisService() {
+        this.spoofChecker = new SpoofChecker.Builder()
+                .setChecks(SpoofChecker.CONFUSABLE)
+                .build();
+    }
 
     public DomainAnalysisResult analyze(String url) {
 
@@ -56,9 +65,9 @@ public class DomainAnalysisService {
 
         String host = extractHost(uri);
 
-        List<String> suspiciousReasons = new ArrayList<>();
-
         boolean isIpAddress = isIpAddress(host);
+
+        List<String> suspiciousReasons = new ArrayList<>();
 
         if (isIpAddress) {
             suspiciousReasons.add(
@@ -78,7 +87,11 @@ public class DomainAnalysisService {
             );
         }
 
-        long hyphenCount = host.chars()
+        // Los guiones del prefijo Punycode no cuentan como guiones sospechosos.
+        String domainWithoutPunycodePrefix =
+                host.replace("xn--", "");
+
+        long hyphenCount = domainWithoutPunycodePrefix.chars()
                 .filter(character -> character == '-')
                 .count();
 
@@ -128,19 +141,6 @@ public class DomainAnalysisService {
         );
     }
 
-    /**
-     * Obtiene el índice de la primera etiqueta del dominio
-     * registrable utilizando la Public Suffix List de Guava.
-     *
-     * Ejemplos:
-     * paypal.com        -> 0
-     * paypal.co.uk      -> 0
-     * secure.paypal.com -> 1
-     * a.b.example.com   -> 2
-     *
-     * Si la extensión no está reconocida, utiliza una
-     * aproximación basada en las dos últimas etiquetas.
-     */
     private int getRegistrableDomainIndex(String host) {
 
         String[] labels = host.split("\\.");
@@ -166,10 +166,6 @@ public class DomainAnalysisService {
         return labels.length - 2;
     }
 
-    /**
-     * Detecta marcas conocidas en el dominio registrable
-     * o en sus subdominios.
-     */
     private List<String> detectImpersonatedBrands(
             String host,
             boolean isIpAddress,
@@ -190,22 +186,27 @@ public class DomainAnalysisService {
 
             boolean detected = false;
 
-            // Comprobar el dominio registrable.
-            // paypal.com no se marca.
-            // paypal-security.com sí se marca.
+            // No marcamos el dominio oficial exacto.
             if (!mainDomainLabel.equals(brand)
-                    && containsBrandAsSeparateToken(
-                            mainDomainLabel, brand)) {
+                    && containsBrandAsSeparateToken(mainDomainLabel, brand)) {
                 detected = true;
             }
 
-            // Comprobar los subdominios.
-            // Ejemplo: secure-paypal.example.com
+            // Comprobar también los subdominios.
             for (int i = 0; i < registrableDomainIndex; i++) {
-
                 if (containsBrandAsSeparateToken(labels[i], brand)) {
                     detected = true;
                     break;
+                }
+            }
+
+            // Comprobar si una etiqueta IDN se parece visualmente a la marca.
+            if (!detected) {
+                for (String label : labels) {
+                    if (isConfusableWithBrand(label, brand)) {
+                        detected = true;
+                        break;
+                    }
                 }
             }
 
@@ -217,15 +218,6 @@ public class DomainAnalysisService {
         return impersonatedBrands;
     }
 
-    /**
-     * Solo considera la marca cuando aparece como una etiqueta
-     * independiente o separada por guiones.
-     *
-     * paypal-security -> true
-     * secure-paypal   -> true
-     * paypal          -> true
-     * notpaypal       -> false
-     */
     private boolean containsBrandAsSeparateToken(
             String label,
             String brand
@@ -240,6 +232,22 @@ public class DomainAnalysisService {
         }
 
         return false;
+    }
+
+    private boolean isConfusableWithBrand(String label, String brand) {
+
+        try {
+            String unicodeLabel = IDN.toUnicode(label);
+
+            String skeleton =
+                    spoofChecker.getSkeleton(unicodeLabel);
+
+            return skeleton.equalsIgnoreCase(brand)
+                    && !unicodeLabel.equalsIgnoreCase(brand);
+
+        } catch (Exception exception) {
+            return false;
+        }
     }
 
     private String extractHost(URI uri) {
@@ -260,7 +268,6 @@ public class DomainAnalysisService {
 
         String host;
 
-        // Tratamiento de direcciones IPv6.
         if (authority.startsWith("[")) {
 
             int closingBracket = authority.indexOf(']');
