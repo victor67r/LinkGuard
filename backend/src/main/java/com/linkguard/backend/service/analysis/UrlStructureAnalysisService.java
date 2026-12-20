@@ -35,7 +35,9 @@ public class UrlStructureAnalysisService {
     public UrlStructureAnalysisResult analyze(String url) {
 
         if (url == null || url.isBlank()) {
-            throw new IllegalArgumentException("La URL no puede estar vacía");
+            throw new IllegalArgumentException(
+                    "La URL no puede estar vacía"
+            );
         }
 
         URI uri;
@@ -43,15 +45,19 @@ public class UrlStructureAnalysisService {
         try {
             uri = new URI(url.trim());
         } catch (Exception exception) {
-            throw new IllegalArgumentException("La URL no tiene un formato válido");
+            throw new IllegalArgumentException(
+                    "La URL no tiene un formato válido"
+            );
         }
 
         String scheme = uri.getScheme();
 
-        if (scheme == null ||
-                (!scheme.equalsIgnoreCase("http")
+        if (scheme == null
+                || (!scheme.equalsIgnoreCase("http")
                 && !scheme.equalsIgnoreCase("https"))) {
-            throw new IllegalArgumentException("Solo se permiten URLs HTTP y HTTPS");
+            throw new IllegalArgumentException(
+                    "Solo se permiten URLs HTTP y HTTPS"
+            );
         }
 
         String path = uri.getRawPath() == null
@@ -88,7 +94,8 @@ public class UrlStructureAnalysisService {
 
                 String[] parts = parameter.split("=", 2);
 
-                String key = decode(parts[0]).toLowerCase(Locale.ROOT);
+                String key = decode(parts[0])
+                        .toLowerCase(Locale.ROOT);
 
                 String value = parts.length > 1
                         ? decode(parts[1])
@@ -117,15 +124,12 @@ public class UrlStructureAnalysisService {
             );
         }
 
-        // Detectar patrones de recorrido de directorios codificados.
-        String normalizedRawPath = path.toLowerCase(Locale.ROOT);
+        // Detectar recorridos de directorios reales, incluso codificados.
+        String decodedPath = decode(path);
 
         boolean hasEncodedTraversal =
-                normalizedRawPath.contains("%2e%2e")
-                || normalizedRawPath.contains("%2e.")
-                || normalizedRawPath.contains(".%2e")
-                || normalizedRawPath.contains("%2f")
-                || normalizedRawPath.contains("%5c");
+                containsDirectoryTraversal(path)
+                || containsDirectoryTraversal(decodedPath);
 
         if (hasEncodedTraversal) {
             suspiciousReasons.add(
@@ -144,14 +148,37 @@ public class UrlStructureAnalysisService {
         );
     }
 
+    /**
+     * Decodifica valores URL utilizando UTF-8.
+     */
     private String decode(String value) {
+
         try {
-            return URLDecoder.decode(value, StandardCharsets.UTF_8);
+            return URLDecoder.decode(
+                    value,
+                    StandardCharsets.UTF_8
+            );
         } catch (IllegalArgumentException exception) {
             return value;
         }
     }
 
+    /**
+     * Comprueba si una ruta contiene un recorrido de directorios.
+     */
+    private boolean containsDirectoryTraversal(String path) {
+
+        String normalizedPath = path.toLowerCase(Locale.ROOT);
+
+        return normalizedPath.contains("../")
+                || normalizedPath.contains("..\\")
+                || normalizedPath.endsWith("/..")
+                || normalizedPath.endsWith("\\..");
+    }
+
+    /**
+     * Detecta redirecciones hacia direcciones externas.
+     */
     private boolean isExternalRedirect(String value) {
 
         String normalized = value.trim().toLowerCase(Locale.ROOT);

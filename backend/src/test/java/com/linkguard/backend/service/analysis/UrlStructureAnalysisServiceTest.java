@@ -1,4 +1,3 @@
-
 package com.linkguard.backend.service.analysis;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -17,7 +16,9 @@ class UrlStructureAnalysisServiceTest {
 
     @Test
     void shouldAcceptNormalUrl() {
-        var result = service.analyze("https://example.com/inicio");
+        var result = service.analyze(
+                "https://example.com/inicio"
+        );
 
         assertFalse(result.hasSuspiciousPath());
         assertFalse(result.hasSuspiciousParameters());
@@ -70,6 +71,42 @@ class UrlStructureAnalysisServiceTest {
         );
 
         assertTrue(result.hasEncodedTraversal());
+    }
+
+    @Test
+    void shouldDetectMixedEncodedDirectoryTraversal() {
+        var result = service.analyze(
+                "https://example.com/files/.%2e/admin"
+        );
+
+        assertTrue(result.hasEncodedTraversal());
+    }
+
+    @Test
+    void shouldNotDetectNormalEncodedSlashAsTraversal() {
+        var result = service.analyze(
+                "https://example.com/files/documento%2fpdf"
+        );
+
+        assertFalse(result.hasEncodedTraversal());
+    }
+
+    @Test
+    void shouldDetectEncodedExternalRedirect() {
+        var result = service.analyze(
+                "https://example.com/page?redirect=https%3A%2F%2Fmalicious.com"
+        );
+
+        assertTrue(result.hasExternalRedirect());
+    }
+
+    @Test
+    void shouldNotDetectRelativeRedirectAsExternal() {
+        var result = service.analyze(
+                "https://example.com/page?redirect=/inicio"
+        );
+
+        assertFalse(result.hasExternalRedirect());
     }
 
     @Test
