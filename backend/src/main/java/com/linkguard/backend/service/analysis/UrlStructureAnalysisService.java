@@ -14,6 +14,8 @@ import java.util.Set;
 @Service
 public class UrlStructureAnalysisService {
 
+    private static final int MAX_DECODE_PASSES = 3;
+
     private static final Set<String> SUSPICIOUS_PATH_KEYWORDS = Set.of(
             "login", "signin", "verify", "verification",
             "account", "password", "reset", "recover",
@@ -94,11 +96,11 @@ public class UrlStructureAnalysisService {
 
                 String[] parts = parameter.split("=", 2);
 
-                String key = decode(parts[0])
+                String key = decodeRepeatedly(parts[0])
                         .toLowerCase(Locale.ROOT);
 
                 String value = parts.length > 1
-                        ? decode(parts[1])
+                        ? decodeRepeatedly(parts[1])
                         : "";
 
                 if (SUSPICIOUS_PARAMETERS.contains(key)) {
@@ -125,7 +127,7 @@ public class UrlStructureAnalysisService {
         }
 
         // Detectar recorridos de directorios reales, incluso codificados.
-        String decodedPath = decode(path);
+        String decodedPath = decodeRepeatedly(path);
 
         boolean hasEncodedTraversal =
                 containsDirectoryTraversal(path)
@@ -149,18 +151,34 @@ public class UrlStructureAnalysisService {
     }
 
     /**
-     * Decodifica valores URL utilizando UTF-8.
+     * Decodifica una cadena varias veces para detectar
+     * contenido oculto mediante codificación URL anidada.
      */
-    private String decode(String value) {
+    private String decodeRepeatedly(String value) {
 
-        try {
-            return URLDecoder.decode(
-                    value,
-                    StandardCharsets.UTF_8
-            );
-        } catch (IllegalArgumentException exception) {
-            return value;
+        String decoded = value;
+
+        for (int i = 0; i < MAX_DECODE_PASSES; i++) {
+
+            String next;
+
+            try {
+                next = URLDecoder.decode(
+                        decoded,
+                        StandardCharsets.UTF_8
+                );
+            } catch (IllegalArgumentException exception) {
+                break;
+            }
+
+            if (next.equals(decoded)) {
+                break;
+            }
+
+            decoded = next;
         }
+
+        return decoded;
     }
 
     /**
@@ -181,7 +199,11 @@ public class UrlStructureAnalysisService {
      */
     private boolean isExternalRedirect(String value) {
 
-        String normalized = value.trim().toLowerCase(Locale.ROOT);
+        String normalized = value.trim()
+                .toLowerCase(Locale.ROOT);
+
+        // Normalizar barras invertidas como separadores de URL.
+        normalized = normalized.replace('\\', '/');
 
         return normalized.startsWith("http://")
                 || normalized.startsWith("https://")

@@ -69,4 +69,26 @@ class UnicodeAnalysisServiceTest {
                 () -> service.analyze(null)
         );
     }
+
+    @Test
+    void shouldRejectUrlWithMisleadingGoogleCredentials() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.analyze(
+                        "https://google.com@malicious.com"
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectUrlWithMisleadingPaypalCredentials() {
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.analyze(
+                        "https://paypal.com@fake-domain.com"
+                )
+        );
+    }
 }
