@@ -29,12 +29,21 @@ function App() {
   const handleAnalyze = async () => {
     if (!url.trim() || loading) return
 
+    const trimmedUrl = url.trim()
+
+    // Añadir HTTPS si el usuario no ha indicado un protocolo
+    const normalizedUrl = /^https?:\/\//i.test(trimmedUrl)
+      ? trimmedUrl
+      : /^[a-z][a-z\d+.-]*:\/\//i.test(trimmedUrl)
+        ? trimmedUrl
+        : `https://${trimmedUrl}`
+
     setLoading(true)
     setError('')
     setResult(null)
 
     try {
-      const data = await analyzeUrl(url.trim())
+      const data = await analyzeUrl(normalizedUrl)
       setResult(data)
     } catch (err) {
       setError(
@@ -118,7 +127,7 @@ function App() {
                   <Link className="text-slate-500 shrink-0" size={21} />
 
                   <input
-                    type="url"
+                    type="text"
                     value={url}
                     onChange={(event) => setUrl(event.target.value)}
                     onKeyDown={(event) => {
