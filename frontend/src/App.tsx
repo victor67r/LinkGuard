@@ -12,6 +12,7 @@ import {
   AlertCircle,
   CheckCircle2,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-react'
 
 import {
@@ -46,6 +47,13 @@ function App() {
     }
   }
 
+  const handleReset = () => {
+    setUrl('')
+    setResult(null)
+    setError('')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   return (
     <div className="min-h-screen bg-[#080d18] text-slate-100">
 
@@ -72,139 +80,202 @@ function App() {
       </header>
 
       {/* MAIN */}
-      <main className="max-w-5xl mx-auto px-6 pt-20 pb-20">
+      <main className="max-w-5xl mx-auto px-6 pt-16 pb-20">
 
-        {/* HERO */}
-        <div className="text-center">
+        {!result ? (
+          <>
 
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-emerald-400/20 bg-emerald-400/5 text-emerald-400 text-sm mb-8">
-            <ScanSearch size={16} />
-            Análisis inteligente de URLs
-          </div>
+            {/* HERO */}
+            <div className="text-center">
 
-          <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight">
-            ¿Es seguro este
-            <span className="block text-emerald-400">
-              enlace?
-            </span>
-          </h1>
+              <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-emerald-400/20 bg-emerald-400/5 text-emerald-400 text-sm mb-8">
+                <ScanSearch size={16} />
+                Análisis inteligente de URLs
+              </div>
 
-          <p className="mt-6 text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
-            Detecta enlaces sospechosos antes de hacer clic.
-            Analizamos dominios, caracteres y patrones asociados
-            a ataques de phishing.
-          </p>
+              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight leading-tight">
+                ¿Es seguro este
+                <span className="block text-emerald-400">
+                  enlace?
+                </span>
+              </h1>
 
-        </div>
-
-        {/* ANALYSIS FORM */}
-        <div className="mt-14 max-w-3xl mx-auto">
-
-          <div className="bg-[#111a2b] border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/20">
-
-            <div className="flex items-center gap-3 px-3">
-
-              <Link className="text-slate-500 shrink-0" size={21} />
-
-              <input
-                type="url"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') handleAnalyze()
-                }}
-                placeholder="Pega aquí el enlace que quieres analizar..."
-                className="w-full bg-transparent py-4 outline-none text-slate-100 placeholder:text-slate-500"
-                disabled={loading}
-              />
+              <p className="mt-6 text-slate-400 text-lg max-w-2xl mx-auto leading-relaxed">
+                Detecta enlaces sospechosos antes de hacer clic.
+                Analizamos dominios, caracteres y patrones asociados
+                a ataques de phishing.
+              </p>
 
             </div>
 
+            {/* ANALYSIS FORM */}
+            <div className="mt-14 max-w-3xl mx-auto">
+
+              <div className="bg-[#111a2b] border border-white/10 rounded-2xl p-3 shadow-2xl shadow-black/20">
+
+                <div className="flex items-center gap-3 px-3">
+
+                  <Link className="text-slate-500 shrink-0" size={21} />
+
+                  <input
+                    type="url"
+                    value={url}
+                    onChange={(event) => setUrl(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') handleAnalyze()
+                    }}
+                    placeholder="Pega aquí el enlace que quieres analizar..."
+                    className="w-full bg-transparent py-4 outline-none text-slate-100 placeholder:text-slate-500"
+                    disabled={loading}
+                  />
+
+                </div>
+
+                <button
+                  onClick={handleAnalyze}
+                  disabled={!url.trim() || loading}
+                  className="w-full mt-2 flex items-center justify-center gap-2 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-semibold py-4 rounded-xl transition-colors"
+                >
+                  {loading ? (
+                    <>
+                      <LoaderCircle size={19} className="animate-spin" />
+                      Analizando enlace...
+                    </>
+                  ) : (
+                    <>
+                      <Search size={19} />
+                      Analizar enlace
+                    </>
+                  )}
+                </button>
+
+              </div>
+
+              <div className="flex items-center justify-center gap-2 mt-5 text-xs text-slate-500">
+                <LockKeyhole size={14} />
+                No necesitas registrarte para analizar un enlace
+              </div>
+
+            </div>
+
+            {/* LOADING */}
+            {loading && (
+              <div className="mt-10 max-w-3xl mx-auto text-center">
+                <div className="inline-flex items-center gap-3 text-emerald-400">
+                  <LoaderCircle size={22} className="animate-spin" />
+                  <span className="text-sm font-medium">
+                    Analizando la seguridad del enlace...
+                  </span>
+                </div>
+
+                <p className="text-xs text-slate-500 mt-3">
+                  Estamos comprobando el dominio, los caracteres y la estructura de la URL.
+                </p>
+              </div>
+            )}
+
+            {/* ERROR */}
+            {error && (
+              <div className="mt-8 max-w-3xl mx-auto bg-red-500/10 border border-red-500/20 rounded-xl p-5 flex gap-3">
+                <AlertCircle className="text-red-400 shrink-0" />
+
+                <div>
+                  <h3 className="font-semibold text-red-400">
+                    No se ha podido realizar el análisis
+                  </h3>
+
+                  <p className="text-sm text-slate-300 mt-1 break-words">
+                    {error}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* FEATURES */}
+            <section className="mt-28">
+
+              <div className="text-center mb-10">
+                <h2 className="text-2xl font-bold">
+                  Protección en varios niveles
+                </h2>
+
+                <p className="text-slate-400 mt-3">
+                  Diferentes comprobaciones para detectar posibles amenazas.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+
+                <FeatureCard
+                  icon={<Globe size={23} />}
+                  title="Análisis de dominios"
+                  description="Identificación de dominios sospechosos y posibles imitaciones de marcas conocidas."
+                />
+
+                <FeatureCard
+                  icon={<ShieldAlert size={23} />}
+                  title="Detección de phishing"
+                  description="Identificación de patrones y características habituales en enlaces fraudulentos."
+                />
+
+                <FeatureCard
+                  icon={<ScanSearch size={23} />}
+                  title="Análisis avanzado"
+                  description="Comprobación de caracteres Unicode, parámetros y redirecciones externas."
+                />
+
+              </div>
+
+            </section>
+
+          </>
+        ) : (
+
+          /* RESULTS SCREEN */
+          <div className="max-w-3xl mx-auto">
+
+            {/* RESULT HEADER */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+
+              <div>
+                <div className="flex items-center gap-2 text-emerald-400 text-sm mb-2">
+                  <CheckCircle2 size={17} />
+                  Análisis completado
+                </div>
+
+                <h2 className="text-2xl sm:text-3xl font-bold">
+                  Resultado del análisis
+                </h2>
+
+                <p className="text-sm text-slate-400 mt-2">
+                  Consulta los resultados de seguridad del enlace.
+                </p>
+              </div>
+
+              <button
+                onClick={handleReset}
+                className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-semibold transition-colors shrink-0"
+              >
+                <RefreshCw size={18} />
+                Analizar otro enlace
+              </button>
+
+            </div>
+
+            <AnalysisResult result={result} />
+
+            {/* BOTTOM ACTION */}
             <button
-              onClick={handleAnalyze}
-              disabled={!url.trim() || loading}
-              className="w-full mt-2 flex items-center justify-center gap-2 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-semibold py-4 rounded-xl transition-colors"
+              onClick={handleReset}
+              className="w-full mt-8 flex items-center justify-center gap-2 bg-[#111a2b] hover:bg-[#19263b] border border-white/10 hover:border-emerald-400/30 text-slate-200 font-semibold py-4 rounded-xl transition-colors"
             >
-              {loading ? (
-                <>
-                  <LoaderCircle size={19} className="animate-spin" />
-                  Analizando enlace...
-                </>
-              ) : (
-                <>
-                  <Search size={19} />
-                  Analizar enlace
-                </>
-              )}
+              <RefreshCw size={18} className="text-emerald-400" />
+              Analizar otro enlace
             </button>
 
           </div>
 
-          <div className="flex items-center justify-center gap-2 mt-5 text-xs text-slate-500">
-            <LockKeyhole size={14} />
-            No necesitas registrarte para analizar un enlace
-          </div>
-
-        </div>
-
-        {/* ERROR */}
-        {error && (
-          <div className="mt-8 max-w-3xl mx-auto bg-red-500/10 border border-red-500/20 rounded-xl p-5 flex gap-3">
-            <AlertCircle className="text-red-400 shrink-0" />
-
-            <div>
-              <h3 className="font-semibold text-red-400">
-                No se ha podido realizar el análisis
-              </h3>
-
-              <p className="text-sm text-slate-300 mt-1 break-words">
-                {error}
-              </p>
-            </div>
-          </div>
         )}
-
-        {/* RESULTS */}
-        {result && (
-          <AnalysisResult result={result} />
-        )}
-
-        {/* FEATURES */}
-        <section className="mt-28">
-
-          <div className="text-center mb-10">
-            <h2 className="text-2xl font-bold">
-              Protección en varios niveles
-            </h2>
-
-            <p className="text-slate-400 mt-3">
-              Diferentes comprobaciones para detectar posibles amenazas.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-
-            <FeatureCard
-              icon={<Globe size={23} />}
-              title="Análisis de dominios"
-              description="Identificación de dominios sospechosos y posibles imitaciones de marcas conocidas."
-            />
-
-            <FeatureCard
-              icon={<ShieldAlert size={23} />}
-              title="Detección de phishing"
-              description="Identificación de patrones y características habituales en enlaces fraudulentos."
-            />
-
-            <FeatureCard
-              icon={<ScanSearch size={23} />}
-              title="Análisis avanzado"
-              description="Comprobación de caracteres Unicode, parámetros y redirecciones externas."
-            />
-
-          </div>
-
-        </section>
 
       </main>
 
@@ -267,18 +338,9 @@ function AnalysisResult({ result }: AnalysisResultProps) {
   const level = levels[result.level] ?? levels.MEDIUM
 
   return (
-    <section className="mt-12 max-w-3xl mx-auto">
+    <section className="max-w-3xl mx-auto">
 
-      <div className="flex items-center justify-between mb-5">
-        <h2 className="text-xl font-bold">
-          Resultado del análisis
-        </h2>
-
-        <span className="text-xs text-slate-500">
-          Análisis completado
-        </span>
-      </div>
-
+      {/* RISK LEVEL */}
       <div className={`rounded-2xl border ${level.border} ${level.background} p-6`}>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
